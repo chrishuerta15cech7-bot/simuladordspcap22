@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AudioDSP Studio — Simulador DSP Capítulo 22 (Smith, 1999)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #f43f5e;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.4; }
+    header {
+      background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 22px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .brand h1 { margin: 0; font-size: 1.2rem; color: var(--accent); }
+    .brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .badge {
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+    }
+    .layout { display: grid; grid-template-columns: 385px 1fr; gap: 16px; padding: 16px; max-width: 1700px; margin: 0 auto; }
+    @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+    .card h2 {
+      margin: 0 0 10px; font-size: 0.9rem; color: #f8fafc; text-transform: uppercase; letter-spacing: 0.5px;
+      display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 6px;
+    }
+    .field { margin-bottom: 10px; }
+    .field label { display: flex; justify-content: space-between; font-size: 0.81rem; margin-bottom: 4px; font-weight: 500; gap: 6px; }
+    .range-tag { font-size: 0.72rem; color: var(--muted); font-family: ui-monospace, monospace; white-space: nowrap; }
+    input[type="text"], input[type="number"], select {
+      width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 9px; font-size: 0.84rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .slider-row { display: grid; grid-template-columns: 1fr 78px; gap: 8px; align-items: center; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      border: none; border-radius: 6px; padding: 7px 12px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-success { background: var(--accent2); color: #052e16; }
+    .btn-warn { background: var(--warn); color: #451a03; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .metric-box .m-label { font-size: 0.71rem; color: var(--muted); text-transform: uppercase; }
+    .metric-box .m-val { font-size: 1.08rem; font-weight: 700; color: var(--accent); font-family: ui-monospace, monospace; margin-top: 2px; }
+    .plots-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .plot-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .plot-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+    .plot-title { font-size: 0.87rem; font-weight: 600; color: #f1f5f9; }
+    .plot-sub { font-size: 0.75rem; color: var(--muted); }
+    canvas { width: 100%; height: 192px; display: block; background: #060b16; border: 1px solid #1e293b; border-radius: 6px; }
+    .code-area {
+      background: #060b16; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; color: #cbd5e1;
+      white-space: pre; overflow-x: auto; max-height: 440px; overflow-y: auto;
+    }
+    .formula-box {
+      background: rgba(168, 85, 247, 0.1); border-left: 3px solid var(--purple);
+      padding: 8px 10px; border-radius: 4px; font-size: 0.78rem; color: #e9d5ff;
+      margin-top: 8px; font-family: ui-monospace, monospace;
+    }
+    .hw-summary {
+      font-size: 0.77rem; background: #0f172a; border: 1px dashed var(--accent);
+      border-radius: 6px; padding: 8px 10px; color: #bae6fd; margin-top: 8px;
+    }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      background: #0f172a; border: 1px solid var(--border); color: var(--muted);
+      padding: 4px 10px; border-radius: 5px; font-size: 0.74rem; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #082f49; border-color: var(--accent); font-weight: 700; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; border: 1px solid var(--accent2);
+      color: #bbf7d0; padding: 10px 16px; border-radius: 8px; font-size: 0.84rem; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+    footer.page-foot {
+      text-align: center; font-size: 0.76rem; color: var(--muted); padding: 10px 16px 20px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1 id="headerTitle">Compansor de Audio μ-Law (ITU-T G.711 — Cap. 22)</h1>
+    <p>AudioDSP Studio · Cap. 22 (Smith, 1999) · IPN ESIME Zacatenco | Módulo: <strong id="headerAppName">dsp_audio_compander</strong> | Autores: <strong id="headerAuthor">Christian Eduardo Cervantes Huerta, Andrés Eliot Santillán Cruz</strong></p>
+  </div>
+  <div class="header-actions">
+    <span class="badge" id="badgeMode">MODO: POR LOTES</span>
+    <button class="btn btn-primary" id="btnRunBatch">Simular Lote</button>
+    <button class="btn btn-success" id="btnToggleRT">▶ Tiempo Real</button>
+    <button class="btn btn-warn" id="btnPlayIn">🔊 Entrada</button>
+    <button class="btn btn-warn" id="btnPlayOut">🎧 Salida</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside>
+    <section class="card">
+      <h2>1. Identificación de la App</h2>
+      <div class="field">
+        <label for="appTitle">Título de la Aplicación</label>
+        <input type="text" id="appTitle" value="Compansor de Audio μ-Law (ITU-T G.711 — Cap. 22)" />
+      </div>
+      <div class="field">
+        <label for="appName">Nombre Técnico / Módulo (sin espacios)</label>
+        <input type="text" id="appName" value="dsp_audio_compander" />
+      </div>
+      <div class="field">
+        <label for="authorName">Autor(es) — IPN ESIME Zacatenco</label>
+        <input type="text" id="authorName" value="Christian Eduardo Cervantes Huerta, Andrés Eliot Santillán Cruz" />
+      </div>
+      <div class="field">
+        <label for="dspModule">Módulo DSP — Capítulo 22 (Smith, 1999)</label>
+        <select id="dspModule">
+          <option value="companding">Sec. 22.5 — Compansión Logarítmica (μ-Law / A-Law, Ec. 22-1/2)</option>
+          <option value="speech">Sec. 22.6 — Síntesis de Voz: Tracto Vocal (Fig. 22-8)</option>
+          <option value="nonlinear">Sec. 22.7 — Audio No Lineal (Umbral Espectral FFT / Homomórfico)</option>
+          <option value="surround">Sec. 22.4 (+ Ext. Cap. 1) — Retardo Surround y Reverberación</option>
+        </select>
+      </div>
+      <div class="formula-box" id="formulaDisplay"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Hardware, Lenguaje y RTOS</h2>
+      <div class="field">
+        <label for="hwPlatform">Plataforma Destino</label>
+        <select id="hwPlatform">
+          <option value="ESP32" selected>ESP32 (ESP-WROOM-32 DevKit · Xtensa LX6)</option>
+          <option value="STM32">STM32F4/H7 (ARM Cortex-M4F/M7 · CMSIS-DSP)</option>
+          <option value="RPI">Raspberry Pi 4/5 (ARM Cortex-A72/A76)</option>
+          <option value="TMS320">TI TMS320C674x / SHARC (DSP Dedicado)</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="codeLang">Lenguaje (compatible)</label>
+          <select id="codeLang"></select>
+        </div>
+        <div class="field">
+          <label for="rtosSelect">SO / RTOS (compatible)</label>
+          <select id="rtosSelect"></select>
+        </div>
+      </div>
+      <div class="hw-summary" id="hwSummary"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. Parámetros de Operación</h2>
+      <div class="field">
+        <label for="inputSignalType">Señal de Entrada x[n]</label>
+        <select id="inputSignalType">
+          <option value="timbre">Timbre Musical (f₀ + Armónicos)</option>
+          <option value="noisy">Tono + Ruido Blanco (Ideal para Sec. 22.7 FFT)</option>
+          <option value="dynamic">Ráfaga Dinámica (Fuerte + Débil)</option>
+          <option value="sine">Tono Puro Sinusoidal</option>
+          <option value="impulse">Impulso / Percusión Corta (Surround / Eco)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label><span>Frecuencia de Muestreo (f<sub>s</sub>)</span><span class="range-tag">[8000 – 48000 Hz]</span></label>
+        <div class="slider-row">
+          <input type="range" id="fsRange" min="8000" max="48000" step="1000" value="8000" />
+          <input type="number" id="fsNum" min="8000" max="48000" step="1000" value="8000" />
+        </div>
+      </div>
+      <div class="field">
+        <label><span>Frecuencia Fundamental (f<sub>0</sub>)</span><span class="range-tag">[80 – 2000 Hz]</span></label>
+        <div class="slider-row">
+          <input type="range" id="f0Range" min="80" max="2000" step="10" value="220" />
+          <input type="number" id="f0Num" min="80" max="2000" step="10" value="220" />
+        </div>
+      </div>
+      <div class="field">
+        <label><span>Ganancia de Entrada (G<sub>in</sub>)</span><span class="range-tag">[0.10 – 2.00 x]</span></label>
+        <div class="slider-row">
+          <input type="range" id="gainRange" min="0.1" max="2.0" step="0.05" value="0.90" />
+          <input type="number" id="gainNum" min="0.1" max="2.0" step="0.05" value="0.90" />
+        </div>
+      </div>
+      <div id="dynamicParams"></div>
+    </section>
+  </aside>
+
+  <section>
+    <div class="metrics">
+      <div class="metric-box"><div class="m-label">Tasa de Datos</div><div class="m-val" id="mDataRate">64.0 kbps</div></div>
+      <div class="metric-box"><div class="m-label">Nyquist (f<sub>s</sub>/2)</div><div class="m-val" id="mNyquist">4000 Hz</div></div>
+      <div class="metric-box"><div class="m-label">Métrica DSP</div><div class="m-val" id="mPrimaryMetric">SNR 38.2 dB</div></div>
+      <div class="metric-box"><div class="m-label">RMS In / Out</div><div class="m-val" id="mRms">0.42 / 0.42</div></div>
+      <div class="metric-box"><div class="m-label">RAM Buffer Est.</div><div class="m-val" id="mRam">2.00 KB</div></div>
+    </div>
+
+    <div class="plots-grid">
+      <div class="plot-card">
+        <div class="plot-header">
+          <div><div class="plot-title" id="plot1Title">1. Señal de Entrada x[n]</div><div class="plot-sub" id="plot1Sub">Ventana de 512 muestras normalizadas [-1, +1]</div></div>
+          <div class="tabs">
+            <button class="tab-btn active" data-plot="1" data-view="time">Tiempo</button>
+            <button class="tab-btn" data-plot="1" data-view="fft">Espectro FFT</button>
+          </div>
+        </div>
+        <canvas id="canvasInput"></canvas>
+      </div>
+
+      <div class="plot-card">
+        <div class="plot-header">
+          <div><div class="plot-title" id="plot2Title">2. Respuesta del Sistema</div><div class="plot-sub" id="plot2Sub"></div></div>
+        </div>
+        <canvas id="canvasSystem"></canvas>
+      </div>
+
+      <div class="plot-card">
+        <div class="plot-header">
+          <div><div class="plot-title" id="plot3Title">3. Señal de Salida y[n]</div><div class="plot-sub" id="plot3Sub">Salida procesada DSP</div></div>
+          <div class="tabs">
+            <button class="tab-btn active" data-plot="3" data-view="time">Tiempo</button>
+            <button class="tab-btn" data-plot="3" data-view="fft">Espectro FFT</button>
+          </div>
+        </div>
+        <canvas id="canvasOutput"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 14px;">
+      <h2>
+        <span>4. Código Fuente Embebido Generado</span>
+        <span class="range-tag" id="codeFileNameLabel">main.c</span>
+      </h2>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="btnRegenCode">↻ Regenerar</button>
+        <button class="btn btn-success" id="btnDownloadCode">⬇ Descargar Código</button>
+        <button class="btn btn-purple zephyr-only" id="btnDownloadOverlay">⬇ .overlay (Zephyr 4.5)</button>
+        <button class="btn btn-purple zephyr-only" id="btnDownloadCMake">⬇ CMakeLists.txt</button>
+        <button class="btn btn-purple zephyr-only" id="btnDownloadPrj">⬇ prj.conf</button>
+        <button class="btn btn-outline" id="btnCopyCode">📋 Copiar</button>
+      </div>
+      <div class="code-area" id="codeOutput"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="page-foot">
+  AudioDSP Studio v2.0 · Instituto Politécnico Nacional — ESIME Zacatenco (ICE) · Autores: Christian Eduardo Cervantes Huerta, Andrés Eliot Santillán Cruz · Referencia: S. W. Smith (1999), Cap. 22.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const N_SAMPLES = 512;
+  const PYDOC = '"""';
+
+  const COMPAT = {
+    ESP32: {
+      langs: {
+        C:      { label: 'C / C++', rtos: ['Zephyr', 'FreeRTOS', 'BareMetal'] },
+        Python: { label: 'MicroPython (ESP32)', rtos: ['MicroPython'] }
+      },
+      desc: 'ESP-WROOM-32 (Xtensa LX6 240 MHz, 520 KB SRAM, FPU). Placa Zephyr 4.5: esp32_devkitc/esp32/procpu.'
+    },
+    STM32: {
+      langs: {
+        C:   { label: 'C / C++ (CMSIS-DSP)', rtos: ['Zephyr', 'FreeRTOS', 'Mbed', 'BareMetal'] },
+        ASM: { label: 'Ensamblador (ARM Cortex-M4F)', rtos: ['BareMetal'] }
+      },
+      desc: 'STM32F4/H7 (ARM Cortex-M4F/M7 con VFPv4-SP e instrucciones MAC de 1 ciclo).'
+    },
+    RPI: {
+      langs: {
+        Python: { label: 'Python 3 (NumPy)', rtos: ['Linux'] },
+        C:      { label: 'C / C++ (POSIX / ALSA)', rtos: ['Linux'] },
+        CSharp: { label: 'C# (.NET 8 IoT)', rtos: ['Linux'] }
+      },
+      desc: 'Raspberry Pi 4/5 (ARM Cortex-A72/A76, SIMD NEON, Raspberry Pi OS / Linux).'
+    },
+    TMS320: {
+      langs: {
+        C:   { label: 'C / C++ (TI CCS / SHARC)', rtos: ['BareMetal'] },
+        ASM: { label: 'Ensamblador (DSP MAC / LUT)', rtos: ['BareMetal'] }
+      },
+      desc: 'TI TMS320C674x / SHARC (Arquitectura Harvard, buffer circular hardware, Cap. 28).'
+    }
+  };
+
+  const RTOS_LABELS = {
+    Zephyr:      'Zephyr RTOS 4.5',
+    FreeRTOS:    'FreeRTOS',
+    Mbed:        'Mbed OS',
+    Linux:       'Raspberry Pi OS / Linux',
+    BareMetal:   'Bare-Metal (ISR / DMA)',
+    MicroPython: 'MicroPython RT'
+  };
+
+  const VOWELS = {
+    a: { f1: 730, f2: 1090, bw: 90 },
+    e: { f1: 530, f2: 1840, bw: 80 },
+    i: { f1: 270, f2: 2290, bw: 70 },
+    o: { f1: 570, f2: 840,  bw: 85 },
+    u: { f1: 300, f2: 870,  bw: 75 }
+  };
+
+  const MODULE_DEFAULTS = {
+    companding: { title: 'Compansor de Audio μ-Law (ITU-T G.711 — Cap. 22)', name: 'dsp_audio_compander', fs: 8000, sig: 'timbre' },
+    speech:     { title: 'Sintetizador de Tracto Vocal por Formantes (Sec. 22.6)', name: 'dsp_vocal_formants', fs: 16000, sig: 'timbre' },
+    nonlinear:  { title: 'Procesador No Lineal: Umbral Espectral FFT (Sec. 22.7)', name: 'dsp_nonlinear_fft', fs: 16000, sig: 'noisy' },
+    surround:   { title: 'Retardo Surround Hi-Fi y Reverberación (Sec. 22.4 + Ext. Cap. 1)', name: 'dsp_surround_reverb', fs: 22000, sig: 'impulse' }
+  };
+
+  const TAP_RATIOS = [1.00, 1.37, 1.73, 2.11];
+
+  const state = {
+    module: 'companding',
+    fs: 8000, f0: 220, gain: 0.90, inputType: 'timbre',
+    compLaw: 'mulaw', muVal: 255, aVal: 87.6, quantBits: 8, compStage: 'codec',
+    vowelPreset: 'a', formant1: 730, formant2: 1090, bandwidth: 90, fricativeMix: 0.15,
+    nlMode: 'spectral', specThresh: 0.12, homoGamma: 0.55, noiseLevel: 0.22,
+    delayMs: 20, feedback: 0.45, wetMix: 0.50, reverbTaps: 2,
+    plot1View: 'time', plot3View: 'time', rtRunning: false, rtPhase: 0, rtHandle: null, audioCtx: null
+  };
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const fmtF = (v, d = 4) => `${Number(v).toFixed(d)}f`;
+  const fmtD = (v, d = 4) => Number(v).toFixed(d);
+
+  function fftRadix2(re, im, inverse = false) {
+    const N = re.length;
+    let j = 0;
+    for (let i = 0; i < N; i++) {
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+      let m = N >> 1;
+      while (m >= 1 && j >= m) { j -= m; m >>= 1; }
+      j += m;
+    }
+    const dir = inverse ? 1 : -1;
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1;
+      const step = dir * 2 * Math.PI / size;
+      for (let i = 0; i < N; i += size) {
+        for (let k = 0; k < half; k++) {
+          const wr = Math.cos(step * k), wi = Math.sin(step * k);
+          const tr = wr * re[i + k + half] - wi * im[i + k + half];
+          const ti = wr * im[i + k + half] + wi * re[i + k + half];
+          re[i + k + half] = re[i + k] - tr;
+          im[i + k + half] = im[i + k] - ti;
+          re[i + k] += tr;
+          im[i + k] += ti;
+        }
+      }
+    }
+    if (inverse) {
+      for (let i = 0; i < N; i++) { re[i] /= N; im[i] /= N; }
+    }
+  }
+
+  function computeSpectrumDb(signal) {
+    const N = signal.length;
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; i++) re[i] = signal[i] * 0.5 * (1 - Math.cos(2 * Math.PI * i / (N - 1)));
+    fftRadix2(re, im, false);
+    const db = new Float32Array(N / 2);
+    for (let i = 0; i < N / 2; i++) db[i] = 20 * Math.log10(Math.max(Math.hypot(re[i], im[i]) / (N / 4), 1e-6));
+    return db;
+  }
+
+  const computeRMS = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
+  function computeSNR(r, p) {
+    let sp = 0, ep = 0;
+    for (let i = 0; i < r.length; i++) { sp += r[i] * r[i]; const e = r[i] - p[i]; ep += e * e; }
+    return ep < 1e-12 ? 99.9 : 10 * Math.log10(Math.max(sp, 1e-12) / ep);
+  }
+
+  function generateInputSignal(len, fs, ph = 0) {
+    const x = new Float32Array(len), f0 = Math.min(state.f0, fs * 0.45), g = state.gain;
+    let seed = 1337 + Math.floor(ph * 250);
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed / 4294967296) * 2 - 1; };
+
+    if (state.module === 'speech') {
+      const per = Math.max(4, fs / f0), fric = state.fricativeMix;
+      for (let n = 0; n < len; n++) {
+        const pos = ((n + ph * fs) % per) / per;
+        const v = pos < 0.35 ? Math.sin(Math.PI * pos / 0.35) : (pos < 0.50 ? Math.cos(Math.PI * (pos - 0.35) / 0.30) : 0);
+        x[n] = clamp(g * ((1 - fric) * (v - 0.25) + fric * rnd() * 0.7), -1, 1);
+      }
+      return x;
+    }
+
+    for (let n = 0; n < len; n++) {
+      const t = n / fs + ph;
+      let v = 0;
+      if (state.inputType === 'sine') {
+        v = Math.sin(2 * Math.PI * f0 * t);
+      } else if (state.inputType === 'timbre') {
+        const env = 0.65 + 0.35 * Math.sin(2 * Math.PI * 3.5 * t);
+        v = env * (0.60 * Math.sin(2 * Math.PI * f0 * t) + 0.25 * Math.sin(4 * Math.PI * f0 * t + 0.4) + 0.12 * Math.sin(6 * Math.PI * f0 * t + 1.1));
+      } else if (state.inputType === 'noisy') {
+        v = 0.72 * Math.sin(2 * Math.PI * f0 * t) + 0.25 * Math.sin(6 * Math.PI * f0 * t) + state.noiseLevel * rnd();
+      } else if (state.inputType === 'dynamic') {
+        const amp = ((t * 4) % 1) < 0.45 ? 1.0 : 0.14;
+        v = amp * (0.75 * Math.sin(2 * Math.PI * f0 * t) + 0.25 * Math.sin(5 * Math.PI * f0 * t));
+      } else {
+        const ln = (n + Math.floor(ph * 120)) % len;
+        if (ln >= 16 && ln < 52) v = Math.exp(-(ln - 16) / 10) * Math.sin(2 * Math.PI * f0 * (ln / fs));
+      }
+      x[n] = clamp(g * v, -1, 1);
+    }
+    return x;
+  }
+
+  const muComp = (x, mu) => Math.sign(x) * Math.log(1 + mu * Math.min(1, Math.abs(x))) / Math.log(1 + mu);
+  const muExp  = (y, mu) => Math.sign(y) * (Math.pow(1 + mu, Math.min(1, Math.abs(y))) - 1) / mu;
+  const aComp  = (x, A) => { const ax = Math.min(1, Math.abs(x)), d = 1 + Math.log(A); return Math.sign(x) * (ax < 1 / A ? A * ax / d : (1 + Math.log(A * ax)) / d); };
+  const aExp   = (y, A) => { const ay = Math.min(1, Math.abs(y)), d = 1 + Math.log(A); return Math.sign(y) * (ay < 1 / d ? ay * d / A : Math.exp(ay * d - 1) / A); };
+  const quantU = (v, b) => { const L = (1 << b) - 1; return (Math.round(((clamp(v, -1, 1) + 1) * 0.5) * L) / L) * 2 - 1; };
+
+  function biquadCoeffs(fc, bw, fs) {
+    const f = clamp(fc, 50, fs * 0.46), r = Math.exp(-Math.PI * bw / fs), th = 2 * Math.PI * f / fs;
+    const a1 = -2 * r * Math.cos(th), a2 = r * r;
+    const b0 = (1 - r) * Math.sqrt(Math.max(1e-6, 1 + a2 - 2 * r * Math.cos(2 * th)));
+    return { b0, a1, a2 };
+  }
+
+  function runDSP(x, fs) {
+    const len = x.length, y = new Float32Array(len);
+    if (state.module === 'companding') {
+      for (let i = 0; i < len; i++) {
+        const c = state.compLaw === 'mulaw' ? muComp(x[i], state.muVal) : aComp(x[i], state.aVal);
+        const q = quantU(c, state.quantBits);
+        y[i] = state.compStage === 'compress' ? q : (state.compLaw === 'mulaw' ? muExp(q, state.muVal) : aExp(q, state.aVal));
+      }
+    } else if (state.module === 'speech') {
+      const c1 = biquadCoeffs(state.formant1, state.bandwidth, fs);
+      const c2 = biquadCoeffs(state.formant2, state.bandwidth * 1.2, fs);
+      let y11 = 0, y12 = 0, y21 = 0, y22 = 0;
+      for (let n = 0; n < len; n++) {
+        const s1 = c1.b0 * x[n] - c1.a1 * y11 - c1.a2 * y12; y12 = y11; y11 = s1;
+        const s2 = c2.b0 * s1 - c2.a1 * y21 - c2.a2 * y22; y22 = y21; y21 = s2;
+        y[n] = clamp(s2 * 1.4, -1, 1);
+      }
+    } else if (state.module === 'nonlinear') {
+      if (state.nlMode === 'spectral') {
+        const blk = 512;
+        for (let off = 0; off < len; off += blk) {
+          const re = new Float64Array(blk), im = new Float64Array(blk);
+          const count = Math.min(blk, len - off);
+          for (let i = 0; i < count; i++) re[i] = x[off + i];
+          fftRadix2(re, im, false);
+          const thMag = state.specThresh * (blk * 0.5);
+          for (let k = 0; k < blk; k++) {
+            const mag = Math.hypot(re[k], im[k]);
+            if (mag < thMag) { re[k] *= 0.05; im[k] *= 0.05; }
+          }
+          fftRadix2(re, im, true);
+          for (let i = 0; i < count; i++) y[off + i] = clamp(re[i], -1, 1);
+        }
+      } else {
+        let env = 0.01;
+        for (let n = 0; n < len; n++) {
+          env = 0.92 * env + 0.08 * (Math.abs(x[n]) + 1e-4);
+          const g = clamp(Math.exp((state.homoGamma - 1.0) * Math.log(env)), 0.25, 3.0);
+          y[n] = clamp(x[n] * g, -1, 1);
+        }
+      }
+    } else {
+      const baseD = Math.max(1, Math.round(fs * state.delayMs / 1000));
+      const taps = clamp(state.reverbTaps, 1, 4);
+      const delays = TAP_RATIOS.slice(0, taps).map(r => Math.max(1, Math.round(baseD * r)));
+      const bufLen = delays[taps - 1] + 2;
+      const buf = new Float32Array(bufLen);
+      let ptr = 0;
+      for (let n = 0; n < len; n++) {
+        let sumDel = 0;
+        for (let t = 0; t < taps; t++) sumDel += buf[(ptr + bufLen - delays[t]) % bufLen];
+        const avgDel = sumDel / taps;
+        const w = x[n] + state.feedback * avgDel;
+        buf[ptr] = w;
+        ptr = (ptr + 1) % bufLen;
+        const wetSig = state.feedback > 0.001 ? w : avgDel;
+        y[n] = clamp((1 - state.wetMix) * x[n] + state.wetMix * wetSig, -1, 1);
+      }
+    }
+    return y;
+  }
+
+  function getCMakeTxt(appName) {
+    return `cmake_minimum_required(VERSION 3.20.0)\n\nfind_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})\nproject(${appName})\n\ntarget_sources(app PRIVATE src/main.c)\n`;
+  }
+  function getPrjConfTxt() {
+    return `# Zephyr RTOS 4.5 — ESP32 Audio DSP Cap. 22\nCONFIG_GPIO=y\nCONFIG_PWM=y\nCONFIG_PRINTK=y\nCONFIG_CBPRINTF_FP_SUPPORT=y\nCONFIG_FPU=y\nCONFIG_MAIN_STACK_SIZE=4096\n`;
+  }
+  function getOverlayTxt() {
+    return `/* Zephyr RTOS 4.5 — Placa: esp32_devkitc/esp32/procpu */\n#include <zephyr/dt-bindings/pwm/pwm.h>\n#include <zephyr/dt-bindings/pinctrl/esp32-pinctrl.h>\n\n/ {\n    aliases {\n        led-monitor = &led_monitor_node;\n        led-testigo = &led_testigo_node;\n        led-rojo    = &led_rojo_node;\n        led-verde   = &led_verde_node;\n        led-azul    = &led_azul_node;\n        buzzer      = &buzzer_node;\n    };\n    leds_plantilla {\n        compatible = "gpio-leds";\n        led_monitor_node: led_monitor { gpios = <&gpio0 2  GPIO_ACTIVE_HIGH>; };\n        led_testigo_node: led_testigo { gpios = <&gpio0 27 GPIO_ACTIVE_HIGH>; };\n        led_rojo_node:    led_rojo    { gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>; };\n        led_verde_node:   led_verde   { gpios = <&gpio0 18 GPIO_ACTIVE_HIGH>; }; /* Reasignado desde GPIO12 strapping */\n        led_azul_node:    led_azul    { gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>; };\n        buzzer_node:      buzzer      { gpios = <&gpio0 26 GPIO_ACTIVE_LOW>;  };\n    };\n    pwm_leds_plantilla {\n        compatible = "pwm-leds";\n        buzzer_pwm: buzzer_pwm_node { pwms = <&ledc0 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>; };\n    };\n};\n&pinctrl {\n    ledc0_default: ledc0_default { group1 { pinmux = <LEDC_CH0_GPIO25>; output-enable; }; };\n};\n&ledc0 {\n    pinctrl-0 = <&ledc0_default>; pinctrl-names = "default"; status = "okay";\n    #address-cells = <1>; #size-cells = <0>;\n    channel0@0 { reg = <0x0>; timer = <0>; };\n};\n`;
+  }
+
+  function buildCKernelParts(appName) {
+    const c1 = biquadCoeffs(state.formant1, state.bandwidth, state.fs);
+    const c2 = biquadCoeffs(state.formant2, state.bandwidth * 1.2, state.fs);
+    const baseD = Math.max(1, Math.round(state.fs * state.delayMs / 1000));
+    const taps = clamp(state.reverbTaps, 1, 4);
+    const delays = TAP_RATIOS.slice(0, taps).map(r => Math.max(1, Math.round(baseD * r)));
+    const bufMax = delays[taps - 1] + 2;
+
+    if (state.module === 'companding') {
+      const defs = state.compLaw === 'mulaw'
+        ? `#define DSP_COMP_MU      (${fmtF(state.muVal)})\n#define DSP_QUANT_BITS   (${state.quantBits})\n#define DSP_Q_LEVELS     ((float)((1U << DSP_QUANT_BITS) - 1U))`
+        : `#define DSP_COMP_A       (${fmtF(state.aVal)})\n#define DSP_QUANT_BITS   (${state.quantBits})\n#define DSP_Q_LEVELS     ((float)((1U << DSP_QUANT_BITS) - 1U))`;
+      const body = state.compLaw === 'mulaw'
+        ? `        float ax_v = fabsf(x_v);\n        float c_v = copysignf(logf(1.0f + DSP_COMP_MU * ax_v) / logf(1.0f + DSP_COMP_MU), x_v);\n        float q_v = (roundf(((c_v + 1.0f) * 0.5f) * DSP_Q_LEVELS) / DSP_Q_LEVELS) * 2.0f - 1.0f;\n        y_v = ${state.compStage === 'codec' ? 'copysignf((powf(1.0f + DSP_COMP_MU, fabsf(q_v)) - 1.0f) / DSP_COMP_MU, q_v)' : 'q_v'};`
+        : `        float ax_v = fabsf(x_v), den_v = 1.0f + logf(DSP_COMP_A);\n        float c_v = copysignf((ax_v < (1.0f / DSP_COMP_A)) ? (DSP_COMP_A * ax_v / den_v) : ((1.0f + logf(DSP_COMP_A * ax_v)) / den_v), x_v);\n        float q_v = (roundf(((c_v + 1.0f) * 0.5f) * DSP_Q_LEVELS) / DSP_Q_LEVELS) * 2.0f - 1.0f;\n        ${state.compStage === 'codec' ? 'float aq_v = fabsf(q_v);\n        y_v = copysignf((aq_v < (1.0f / den_v)) ? (aq_v * den_v / DSP_COMP_A) : (expf(aq_v * den_v - 1.0f) / DSP_COMP_A), q_v);' : 'y_v = q_v;'}`;
+      return { defs, stateDecl: '', helper: '', blockFunc: `static void ${appName}_process_f(const float *in_a, float *out_a, size_t len_v) {\n    for (size_t i_v = 0; i_v < len_v; i_v++) {\n        float x_v = fmaxf(-1.0f, fminf(1.0f, in_a[i_v]));\n        float y_v = x_v;\n${body}\n        out_a[i_v] = fmaxf(-1.0f, fminf(1.0f, y_v));\n    }\n}` };
+    }
+    if (state.module === 'speech') {
+      const defs = `#define DSP_B0_F1 (${fmtF(c1.b0, 6)})\n#define DSP_A1_F1 (${fmtF(c1.a1, 6)})\n#define DSP_A2_F1 (${fmtF(c1.a2, 6)})\n#define DSP_B0_F2 (${fmtF(c2.b0, 6)})\n#define DSP_A1_F2 (${fmtF(c2.a1, 6)})\n#define DSP_A2_F2 (${fmtF(c2.a2, 6)})`;
+      const stateDecl = `static float y1_1_v = 0.0f, y1_2_v = 0.0f, y2_1_v = 0.0f, y2_2_v = 0.0f;`;
+      return { defs, stateDecl, helper: '', blockFunc: `static void ${appName}_process_f(const float *in_a, float *out_a, size_t len_v) {\n    for (size_t i_v = 0; i_v < len_v; i_v++) {\n        float x_v = fmaxf(-1.0f, fminf(1.0f, in_a[i_v]));\n        float s1_v = DSP_B0_F1 * x_v - DSP_A1_F1 * y1_1_v - DSP_A2_F1 * y1_2_v;\n        y1_2_v = y1_1_v; y1_1_v = s1_v;\n        float s2_v = DSP_B0_F2 * s1_v - DSP_A1_F2 * y2_1_v - DSP_A2_F2 * y2_2_v;\n        y2_2_v = y2_1_v; y2_1_v = s2_v;\n        out_a[i_v] = fmaxf(-1.0f, fminf(1.0f, s2_v * 1.4f));\n    }\n}` };
+    }
+    if (state.module === 'nonlinear') {
+      if (state.nlMode === 'spectral') {
+        const defs = `#define DSP_SPEC_THRESH (${fmtF(state.specThresh)})`;
+        const stateDecl = `static float fft_re_a[DSP_BLOCK_SIZE], fft_im_a[DSP_BLOCK_SIZE];`;
+        const helper = `static void fft_radix2_f(float *re, float *im, size_t n, int dir) {\n    size_t j = 0;\n    for (size_t i = 0; i < n; i++) {\n        if (i < j) { float tr = re[i]; re[i] = re[j]; re[j] = tr; float ti = im[i]; im[i] = im[j]; im[j] = ti; }\n        size_t m = n >> 1; while (m >= 1 && j >= m) { j -= m; m >>= 1; } j += m;\n    }\n    for (size_t sz = 2; sz <= n; sz <<= 1) {\n        size_t half = sz >> 1; float step = (float)dir * (-2.0f * 3.14159265f / (float)sz);\n        for (size_t i = 0; i < n; i += sz) for (size_t k = 0; k < half; k++) {\n            float wr = cosf(step * (float)k), wi = sinf(step * (float)k);\n            float tr = wr * re[i+k+half] - wi * im[i+k+half], ti = wr * im[i+k+half] + wi * re[i+k+half];\n            re[i+k+half] = re[i+k] - tr; im[i+k+half] = im[i+k] - ti; re[i+k] += tr; im[i+k] += ti;\n        }\n    }\n    if (dir < 0) for (size_t i = 0; i < n; i++) { re[i] /= (float)n; im[i] /= (float)n; }\n}`;
+        return { defs, stateDecl, helper, blockFunc: `static void ${appName}_process_f(const float *in_a, float *out_a, size_t len_v) {\n    for (size_t i = 0; i < len_v; i++) { fft_re_a[i] = fmaxf(-1.0f, fminf(1.0f, in_a[i])); fft_im_a[i] = 0.0f; }\n    fft_radix2_f(fft_re_a, fft_im_a, len_v, 1);\n    float th_v = DSP_SPEC_THRESH * ((float)len_v * 0.5f);\n    for (size_t k = 0; k < len_v; k++) {\n        if (sqrtf(fft_re_a[k]*fft_re_a[k] + fft_im_a[k]*fft_im_a[k]) < th_v) { fft_re_a[k] *= 0.05f; fft_im_a[k] *= 0.05f; }\n    }\n    fft_radix2_f(fft_re_a, fft_im_a, len_v, -1);\n    for (size_t i = 0; i < len_v; i++) out_a[i] = fmaxf(-1.0f, fminf(1.0f, fft_re_a[i]));\n}` };
+      }
+      const defs = `#define DSP_HOMO_GAMMA (${fmtF(state.homoGamma)})`;
+      const stateDecl = `static float homo_env_v = 0.01f;`;
+      return { defs, stateDecl, helper: '', blockFunc: `static void ${appName}_process_f(const float *in_a, float *out_a, size_t len_v) {\n    for (size_t i = 0; i < len_v; i++) {\n        float x_v = fmaxf(-1.0f, fminf(1.0f, in_a[i]));\n        homo_env_v = 0.92f * homo_env_v + 0.08f * (fabsf(x_v) + 1e-4f);\n        float g_v = fmaxf(0.25f, fminf(3.0f, expf((DSP_HOMO_GAMMA - 1.0f) * logf(homo_env_v))));\n        out_a[i] = fmaxf(-1.0f, fminf(1.0f, x_v * g_v));\n    }\n}` };
+    }
+    const defs = `#define DSP_REVERB_TAPS  (${taps})\n#define DSP_DELAY_MAX    (${bufMax})\n#define DSP_REVERB_ALPHA (${fmtF(state.feedback)})\n#define DSP_WET_MIX      (${fmtF(state.wetMix)})`;
+    const stateDecl = `static float reverb_buf_a[DSP_DELAY_MAX] = {0};\nstatic size_t reverb_idx_i = 0;\nstatic const size_t tap_delays_c[${taps}] = {${delays.join(', ')}};`;
+    return { defs, stateDecl, helper: '', blockFunc: `static void ${appName}_process_f(const float *in_a, float *out_a, size_t len_v) {\n    for (size_t i = 0; i < len_v; i++) {\n        float x_v = fmaxf(-1.0f, fminf(1.0f, in_a[i]));\n        float sum_d_v = 0.0f;\n        for (size_t t = 0; t < DSP_REVERB_TAPS; t++) {\n            sum_d_v += reverb_buf_a[(reverb_idx_i + DSP_DELAY_MAX - tap_delays_c[t]) % DSP_DELAY_MAX];\n        }\n        float avg_d_v = sum_d_v / (float)DSP_REVERB_TAPS;\n        float w_v = x_v + DSP_REVERB_ALPHA * avg_d_v;\n        reverb_buf_a[reverb_idx_i] = w_v;\n        reverb_idx_i = (reverb_idx_i + 1U) % DSP_DELAY_MAX;\n        float wet_v = (DSP_REVERB_ALPHA > 0.001f) ? w_v : avg_d_v;\n        out_a[i] = fmaxf(-1.0f, fminf(1.0f, (1.0f - DSP_WET_MIX) * x_v + DSP_WET_MIX * wet_v));\n    }\n}` };
+  }
+
+  function generateEmbeddedCode() {
+    const title = document.getElementById('appTitle').value.trim() || 'AudioDSP App';
+    const appName = (document.getElementById('appName').value.trim() || 'dsp_app').replace(/[^a-zA-Z0-9_]/g, '_');
+    const author = document.getElementById('authorName').value.trim() || 'Christian Eduardo Cervantes Huerta, Andrés Eliot Santillán Cruz';
+    const hw = document.getElementById('hwPlatform').value;
+    const lang = document.getElementById('codeLang').value;
+    const rtos = document.getElementById('rtosSelect').value;
+
+    document.querySelectorAll('.zephyr-only').forEach(b => {
+      b.style.display = (hw === 'ESP32' && lang === 'C' && rtos === 'Zephyr') ? 'inline-flex' : 'none';
+    });
+
+    const c1 = biquadCoeffs(state.formant1, state.bandwidth, state.fs);
+    const c2 = biquadCoeffs(state.formant2, state.bandwidth * 1.2, state.fs);
+    const baseD = Math.max(1, Math.round(state.fs * state.delayMs / 1000));
+    const taps = clamp(state.reverbTaps, 1, 4);
+    const delays = TAP_RATIOS.slice(0, taps).map(r => Math.max(1, Math.round(baseD * r)));
+
+    let code = '', fileName = '';
+
+    if (lang === 'C') {
+      const k = buildCKernelParts(appName);
+      if (hw === 'ESP32' && rtos === 'Zephyr') {
+        fileName = 'main.c';
+        code = `/*! @file
+** #############################################################################
+** Archivo      : main.c
+** Proyecto     : ${appName} — ${title}
+** Procesador   : 32-bit Tensilica Xtensa LX6 (ESP32)
+** Plataforma   : ESP-WROOM-32 (Placa Zephyr 4.5: esp32_devkitc/esp32/procpu)
+** Autores DSP  : ${author} (IPN — ESIME Zacatenco, ICE)
+** Plantilla    : Base estructural Prof. Antulio Morgado Valle / ATEAM
+** ###########################################################################*/
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/pwm.h>
+#include <zephyr/sys/printk.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+#define TRUE 1
+#define HIGH 1
+#define LOW  0
+#define LED_TYPE 1          /* 0=Catodo Comun (ON=1), 1=Anodo Comun (ON=0) */
+#if LED_TYPE == 0
+  #define LED_ON  1
+  #define LED_OFF 0
+#else
+  #define LED_ON  0
+  #define LED_OFF 1
+#endif
+#define BUZZ_TYPE 1         /* 1=Activo GPIO26, 0=Pasivo PWM GPIO25 */
+#define BUZZ_ON   1         /* Estado logico Zephyr _dt (sin doble inversion) */
+#define BUZZ_OFF  0
+#define TICKER_RATE 500
+#define DSP_FS_HZ      (${state.fs})
+#define DSP_BLOCK_SIZE (256)
+#define DSP_F0_HZ      (${fmtF(state.f0)})
+#define DSP_GAIN_IN    (${fmtF(state.gain)})
+${k.defs}
+
+static const struct gpio_dt_spec led_monitor = GPIO_DT_SPEC_GET(DT_ALIAS(led_monitor), gpios);
+static const struct gpio_dt_spec led_testigo = GPIO_DT_SPEC_GET(DT_ALIAS(led_testigo), gpios);
+static const struct gpio_dt_spec led_rojo    = GPIO_DT_SPEC_GET(DT_ALIAS(led_rojo), gpios);
+static const struct gpio_dt_spec led_verde   = GPIO_DT_SPEC_GET(DT_ALIAS(led_verde), gpios);
+static const struct gpio_dt_spec led_azul    = GPIO_DT_SPEC_GET(DT_ALIAS(led_azul), gpios);
+#if BUZZ_TYPE == 0
+static const struct pwm_dt_spec pwm_buzzer   = PWM_DT_SPEC_GET(DT_NODELABEL(buzzer_pwm));
+#else
+static const struct gpio_dt_spec buzzer      = GPIO_DT_SPEC_GET(DT_ALIAS(buzzer), gpios);
+#endif
+struct k_timer mi_timer;
+
+static float dsp_in_a[DSP_BLOCK_SIZE], dsp_out_a[DSP_BLOCK_SIZE];
+static float dsp_rms_in_v = 0.0f, dsp_rms_out_v = 0.0f;
+static bool  dsp_clip_v = false;
+${k.stateDecl}
+${k.helper}
+${k.blockFunc}
+
+void timer_callback_fun(struct k_timer *id) { ARG_UNUSED(id); gpio_pin_toggle_dt(&led_monitor); }
+
+void hilo_dsp_audio(void *a, void *b, void *c) {
+    ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c);
+    uint32_t n_v = 0;
+    const int32_t ms_v = (DSP_BLOCK_SIZE * 1000) / DSP_FS_HZ;
+    while (TRUE) {
+        for (size_t i = 0; i < DSP_BLOCK_SIZE; i++) {
+            float t = (float)(n_v++) / (float)DSP_FS_HZ;
+            dsp_in_a[i] = DSP_GAIN_IN * (0.65f * sinf(6.2831853f * DSP_F0_HZ * t) + 0.25f * sinf(12.5663706f * DSP_F0_HZ * t));
+        }
+        if (gpio_is_ready_dt(&led_testigo)) gpio_pin_set_dt(&led_testigo, HIGH);
+        ${appName}_process_f(dsp_in_a, dsp_out_a, DSP_BLOCK_SIZE);
+        if (gpio_is_ready_dt(&led_testigo)) gpio_pin_set_dt(&led_testigo, LOW);
+        float si = 0.0f, so = 0.0f; bool cl = false;
+        for (size_t i = 0; i < DSP_BLOCK_SIZE; i++) {
+            si += dsp_in_a[i]*dsp_in_a[i]; so += dsp_out_a[i]*dsp_out_a[i];
+            if (fabsf(dsp_out_a[i]) >= 0.99f) cl = true;
+        }
+        dsp_rms_in_v = sqrtf(si / (float)DSP_BLOCK_SIZE);
+        dsp_rms_out_v = sqrtf(so / (float)DSP_BLOCK_SIZE);
+        dsp_clip_v = cl;
+        k_msleep(ms_v > 0 ? ms_v : 10);
+    }
+}
+void hilo_led_rojo(void *a, void *b, void *c) { ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c); if (!gpio_is_ready_dt(&led_rojo)) return; gpio_pin_configure_dt(&led_rojo, GPIO_OUTPUT); while (TRUE) { gpio_pin_set_dt(&led_rojo, dsp_clip_v ? LED_ON : LED_OFF); k_msleep(250); } }
+void hilo_led_verde(void *a, void *b, void *c){ ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c); if (!gpio_is_ready_dt(&led_verde)) return; gpio_pin_configure_dt(&led_verde, GPIO_OUTPUT); while (TRUE) { gpio_pin_toggle_dt(&led_verde); k_msleep(1000); } }
+void hilo_led_azul(void *a, void *b, void *c) { ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c); if (!gpio_is_ready_dt(&led_azul)) return; gpio_pin_configure_dt(&led_azul, GPIO_OUTPUT); while (TRUE) { gpio_pin_toggle_dt(&led_azul); k_msleep(2000); } }
+
+K_THREAD_DEFINE(hilo_dsp_id,   4096, hilo_dsp_audio, NULL, NULL, NULL, 5, 0, 400);
+K_THREAD_DEFINE(hilo_rojo_id,  1024, hilo_led_rojo,  NULL, NULL, NULL, 7, 0, 0);
+K_THREAD_DEFINE(hilo_verde_id, 1024, hilo_led_verde, NULL, NULL, NULL, 7, 0, 0);
+K_THREAD_DEFINE(hilo_azul_id,  1024, hilo_led_azul,  NULL, NULL, NULL, 7, 0, 0);
+
+int main(void) {
+    if (gpio_is_ready_dt(&led_monitor)) gpio_pin_configure_dt(&led_monitor, GPIO_OUTPUT_INACTIVE);
+    if (gpio_is_ready_dt(&led_testigo)) gpio_pin_configure_dt(&led_testigo, GPIO_OUTPUT_INACTIVE);
+#if BUZZ_TYPE == 1
+    if (gpio_is_ready_dt(&buzzer)) {
+        gpio_pin_configure_dt(&buzzer, GPIO_OUTPUT_INACTIVE);
+        gpio_pin_set_dt(&buzzer, BUZZ_ON); k_msleep(180); gpio_pin_set_dt(&buzzer, BUZZ_OFF);
+    }
+#else
+    if (pwm_is_ready_dt(&pwm_buzzer)) {
+        pwm_set_dt(&pwm_buzzer, 1000000U, 500000U); k_msleep(180); pwm_set_dt(&pwm_buzzer, 1000000U, 0U);
+    }
+#endif
+    k_timer_init(&mi_timer, timer_callback_fun, NULL);
+    k_timer_start(&mi_timer, K_MSEC(TICKER_RATE), K_MSEC(TICKER_RATE));
+    printk("\\tInstituto Politecnico Nacional — ESIME Zacatenco\\r\\n");
+    printk("\\t${title} | Autores: ${author}\\r\\n");
+    while (TRUE) {
+        printk("[${appName}] Fs=%d Hz | RMS_in=%.3f | RMS_out=%.3f | Clip=%d\\r\\n",
+               DSP_FS_HZ, (double)dsp_rms_in_v, (double)dsp_rms_out_v, dsp_clip_v ? 1 : 0);
+        k_msleep(1000);
+    }
+    return 0;
+}
+`;
+      } else {
+        fileName = `${appName}_${hw.toLowerCase()}_${rtos.toLowerCase()}.c`;
+        const incRtos = rtos === 'FreeRTOS'
+          ? (hw === 'ESP32' ? '#include "freertos/FreeRTOS.h"\n#include "freertos/task.h"\n' : '#include "FreeRTOS.h"\n#include "task.h"\n')
+          : rtos === 'Zephyr' ? '#include <zephyr/kernel.h>\n#include <zephyr/sys/printk.h>\n'
+          : rtos === 'Mbed' ? '#include "mbed.h"\n'
+          : rtos === 'Linux' ? '#include <unistd.h>\n#include <stdio.h>\n'
+          : '#include <stdio.h>\n/* Bare-Metal: invocar desde ISR/DMA de audio */\n';
+
+        const entry = rtos === 'FreeRTOS'
+          ? `void dsp_audio_task(void *pvParams) {\n    static float rx_a[DSP_BLOCK_SIZE], tx_a[DSP_BLOCK_SIZE];\n    TickType_t wake = xTaskGetTickCount();\n    for (;;) {\n        /* Leer muestras DMA I2S en rx_a */\n        ${appName}_process_f(rx_a, tx_a, DSP_BLOCK_SIZE);\n        vTaskDelayUntil(&wake, pdMS_TO_TICKS((DSP_BLOCK_SIZE * 1000) / DSP_FS_HZ));\n    }\n}\n${hw === 'ESP32' ? 'void app_main(void)' : 'int main(void)'} {\n    xTaskCreate(dsp_audio_task, "${appName}", 4096, NULL, 5, NULL);\n    ${hw === 'ESP32' ? '' : 'vTaskStartScheduler(); return 0;'}\n}`
+          : rtos === 'Zephyr'
+          ? `static void dsp_thread(void *a, void *b, void *c) {\n    ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c);\n    static float rx_a[DSP_BLOCK_SIZE], tx_a[DSP_BLOCK_SIZE];\n    while (1) { ${appName}_process_f(rx_a, tx_a, DSP_BLOCK_SIZE); k_msleep((DSP_BLOCK_SIZE * 1000) / DSP_FS_HZ); }\n}\nK_THREAD_DEFINE(${appName}_tid, 4096, dsp_thread, NULL, NULL, NULL, 5, 0, 0);`
+          : rtos === 'Mbed'
+          ? `rtos::Thread dsp_th(osPriorityRealtime, 4096);\nvoid dsp_worker() {\n    static float rx_a[DSP_BLOCK_SIZE], tx_a[DSP_BLOCK_SIZE];\n    while (true) { ${appName}_process_f(rx_a, tx_a, DSP_BLOCK_SIZE); ThisThread::sleep_for(std::chrono::milliseconds((DSP_BLOCK_SIZE * 1000) / DSP_FS_HZ)); }\n}\nint main() { dsp_th.start(dsp_worker); while (true) ThisThread::sleep_for(1s); }`
+          : rtos === 'Linux'
+          ? `int main(void) {\n    float rx_a[DSP_BLOCK_SIZE], tx_a[DSP_BLOCK_SIZE];\n    for (size_t i = 0; i < DSP_BLOCK_SIZE; i++) rx_a[i] = ${fmtF(state.gain)} * sinf(6.2831853f * ${fmtF(state.f0)} * (float)i / (float)DSP_FS_HZ);\n    ${appName}_process_f(rx_a, tx_a, DSP_BLOCK_SIZE);\n    printf("[${appName} | ${hw} Linux] Bloque procesado (%d muestras a %d Hz)\\n", DSP_BLOCK_SIZE, DSP_FS_HZ);\n    return 0;\n}`
+          : `void AUDIO_DMA_IRQHandler(void) {\n    extern float dma_rx[DSP_BLOCK_SIZE], dma_tx[DSP_BLOCK_SIZE];\n    ${appName}_process_f(dma_rx, dma_tx, DSP_BLOCK_SIZE);\n}`;
+
+        code = `/**\n * Aplicación: ${title}\n * Autores: ${author} (IPN — ESIME Zacatenco)\n * Hardware: ${hw} | Lenguaje: C/C++ | Entorno: ${RTOS_LABELS[rtos]}\n * Fs = ${state.fs} Hz | Bloque = 256 muestras | Base: Smith (1999) Cap. 22\n */\n#include <math.h>\n#include <stddef.h>\n#include <stdint.h>\n${incRtos}\n#define DSP_FS_HZ      (${state.fs})\n#define DSP_BLOCK_SIZE (256)\n${k.defs}\n\n${k.stateDecl}\n${k.helper}\n${k.blockFunc}\n\n${entry}\n`;
+      }
+    } else if (lang === 'Python') {
+      const isMicro = (rtos === 'MicroPython');
+      fileName = `${appName}_${hw.toLowerCase()}_${isMicro ? 'micropython' : 'linux'}.py`;
+      if (isMicro) {
+        let mBody = '';
+        if (state.module === 'companding') {
+          mBody = state.compLaw === 'mulaw'
+            ? `MU = ${fmtD(state.muVal)}\nLEVELS = (1 << ${state.quantBits}) - 1\nLOG_MU = math.log(1.0 + MU)\ndef process_block(x_a):\n    out = []\n    for x in x_a:\n        x = max(-1.0, min(1.0, x))\n        s = 1.0 if x >= 0 else -1.0\n        c = s * math.log(1.0 + MU * abs(x)) / LOG_MU\n        q = round(((c + 1.0) * 0.5) * LEVELS) / LEVELS * 2.0 - 1.0\n        sq = 1.0 if q >= 0 else -1.0\n        y = ${state.compStage === 'codec' ? 'sq * (math.pow(1.0 + MU, abs(q)) - 1.0) / MU' : 'q'}\n        out.append(max(-1.0, min(1.0, y)))\n    return out`
+            : `A = ${fmtD(state.aVal)}\nLEVELS = (1 << ${state.quantBits}) - 1\nDEN = 1.0 + math.log(A)\ndef process_block(x_a):\n    out = []\n    for x in x_a:\n        ax = min(1.0, abs(x)); s = 1.0 if x >= 0 else -1.0\n        c = s * ((A * ax / DEN) if ax < 1.0/A else ((1.0 + math.log(A * ax)) / DEN))\n        q = round(((c + 1.0) * 0.5) * LEVELS) / LEVELS * 2.0 - 1.0\n        aq = abs(q); sq = 1.0 if q >= 0 else -1.0\n        y = ${state.compStage === 'codec' ? 'sq * ((aq * DEN / A) if aq < 1.0/DEN else (math.exp(aq * DEN - 1.0) / A))' : 'q'}\n        out.append(max(-1.0, min(1.0, y)))\n    return out`;
+        } else if (state.module === 'speech') {
+          mBody = `B0_1, A1_1, A2_1 = ${fmtD(c1.b0,6)}, ${fmtD(c1.a1,6)}, ${fmtD(c1.a2,6)}\nB0_2, A1_2, A2_2 = ${fmtD(c2.b0,6)}, ${fmtD(c2.a1,6)}, ${fmtD(c2.a2,6)}\nst = [0.0, 0.0, 0.0, 0.0]\ndef process_block(x_a):\n    out = []\n    for x in x_a:\n        s1 = B0_1 * x - A1_1 * st[0] - A2_1 * st[1]; st[1], st[0] = st[0], s1\n        s2 = B0_2 * s1 - A1_2 * st[2] - A2_2 * st[3]; st[3], st[2] = st[2], s2\n        out.append(max(-1.0, min(1.0, s2 * 1.4)))\n    return out`;
+        } else if (state.module === 'nonlinear') {
+          mBody = `GAMMA = ${fmtD(state.homoGamma)}\nenv = 0.01\ndef process_block(x_a):\n    global env\n    out = []\n    for x in x_a:\n        env = 0.92 * env + 0.08 * (abs(x) + 1e-4)\n        g = max(0.25, min(3.0, math.exp((GAMMA - 1.0) * math.log(env))))\n        out.append(max(-1.0, min(1.0, x * g)))\n    return out`;
+        } else {
+          mBody = `DELAYS = [${delays.join(', ')}]\nBUF_LEN = ${delays[taps-1] + 2}\nALPHA, WET = ${fmtD(state.feedback)}, ${fmtD(state.wetMix)}\nbuf = [0.0] * BUF_LEN; ptr = 0\ndef process_block(x_a):\n    global ptr\n    out = []\n    for x in x_a:\n        avg_d = sum(buf[(ptr + BUF_LEN - d) % BUF_LEN] for d in DELAYS) / len(DELAYS)\n        w = x + ALPHA * avg_d; buf[ptr] = w; ptr = (ptr + 1) % BUF_LEN\n        wet = w if ALPHA > 0.001 else avg_d\n        out.append(max(-1.0, min(1.0, (1.0 - WET) * x + WET * wet)))\n    return out`;
+        }
+        code = `# Aplicación: ${title}\n# Autores: ${author} (IPN — ESIME Zacatenco)\n# Plataforma: ESP32 | Lenguaje: MicroPython | Fs = ${state.fs} Hz\nimport math, time\n\nFS = ${state.fs}\nBLOCK = 256\n${mBody}\n\nsig = [${fmtD(state.gain)} * math.sin(2.0 * math.pi * ${state.f0} * n / FS) for n in range(BLOCK)]\nt0 = time.ticks_us()\ny = process_block(sig)\nprint("[${appName}] Procesado en", time.ticks_diff(time.ticks_us(), t0), "us")\n`;
+      } else {
+        let pyBody = '';
+        if (state.module === 'companding') {
+          pyBody = state.compLaw === 'mulaw'
+            ? `MU, BITS = ${fmtD(state.muVal)}, ${state.quantBits}\nLEVELS = (1 << BITS) - 1\ndef process_block(x: np.ndarray) -> np.ndarray:\n    x = np.clip(x, -1.0, 1.0)\n    c = np.sign(x) * np.log1p(MU * np.abs(x)) / np.log1p(MU)\n    q = np.round(((c + 1.0) * 0.5) * LEVELS) / LEVELS * 2.0 - 1.0\n    return ${state.compStage === 'codec' ? 'np.sign(q) * (np.power(1.0 + MU, np.abs(q)) - 1.0) / MU' : 'q'}`
+            : `A, BITS = ${fmtD(state.aVal)}, ${state.quantBits}\nLEVELS, DEN = (1 << BITS) - 1, 1.0 + np.log(${fmtD(state.aVal)})\ndef process_block(x: np.ndarray) -> np.ndarray:\n    ax = np.abs(np.clip(x, -1.0, 1.0))\n    c = np.sign(x) * np.where(ax < 1.0/A, A*ax/DEN, (1.0 + np.log(np.maximum(A*ax, 1e-12)))/DEN)\n    q = np.round(((c + 1.0) * 0.5) * LEVELS) / LEVELS * 2.0 - 1.0\n    ${state.compStage === 'codec' ? 'aq = np.abs(q)\n    return np.sign(q) * np.where(aq < 1.0/DEN, aq*DEN/A, np.exp(aq*DEN - 1.0)/A)' : 'return q'}`;
+        } else if (state.module === 'speech') {
+          pyBody = `B0_1, A1_1, A2_1 = ${fmtD(c1.b0,6)}, ${fmtD(c1.a1,6)}, ${fmtD(c1.a2,6)}\nB0_2, A1_2, A2_2 = ${fmtD(c2.b0,6)}, ${fmtD(c2.a1,6)}, ${fmtD(c2.a2,6)}\nst = [0.0, 0.0, 0.0, 0.0]\ndef process_block(x: np.ndarray) -> np.ndarray:\n    y = np.empty_like(x)\n    for i, e in enumerate(x):\n        s1 = B0_1*e - A1_1*st[0] - A2_1*st[1]; st[1], st[0] = st[0], s1\n        s2 = B0_2*s1 - A1_2*st[2] - A2_2*st[3]; st[3], st[2] = st[2], s2\n        y[i] = np.clip(s2 * 1.4, -1.0, 1.0)\n    return y`;
+        } else if (state.module === 'nonlinear') {
+          pyBody = state.nlMode === 'spectral'
+            ? `THRESH = ${fmtD(state.specThresh)}\ndef process_block(x: np.ndarray) -> np.ndarray:\n    X = np.fft.rfft(np.clip(x, -1.0, 1.0))\n    mask = np.abs(X) >= (THRESH * len(x) * 0.5)\n    X_filt = np.where(mask, X, X * 0.05)\n    return np.clip(np.fft.irfft(X_filt, n=len(x)), -1.0, 1.0)`
+            : `GAMMA = ${fmtD(state.homoGamma)}\nenv = 0.01\ndef process_block(x: np.ndarray) -> np.ndarray:\n    global env\n    y = np.empty_like(x)\n    for i, s in enumerate(x):\n        env = 0.92 * env + 0.08 * (abs(s) + 1e-4)\n        g = np.clip(np.exp((GAMMA - 1.0) * np.log(env)), 0.25, 3.0)\n        y[i] = np.clip(s * g, -1.0, 1.0)\n    return y`;
+        } else {
+          pyBody = `DELAYS = [${delays.join(', ')}]\nBUF_LEN = ${delays[taps-1] + 2}\nALPHA, WET = ${fmtD(state.feedback)}, ${fmtD(state.wetMix)}\nbuf = np.zeros(BUF_LEN, dtype=np.float32); ptr = 0\ndef process_block(x: np.ndarray) -> np.ndarray:\n    global ptr\n    y = np.empty_like(x)\n    for i, s in enumerate(x):\n        avg_d = sum(buf[(ptr + BUF_LEN - d) % BUF_LEN] for d in DELAYS) / len(DELAYS)\n        w = s + ALPHA * avg_d; buf[ptr] = w; ptr = (ptr + 1) % BUF_LEN\n        wet = w if ALPHA > 0.001 else avg_d\n        y[i] = np.clip((1.0 - WET) * s + WET * wet, -1.0, 1.0)\n    return y`;
+        }
+        code = `#!/usr/bin/env python3\n${PYDOC}\nAplicación: ${title}\nAutores: ${author} (IPN — ESIME Zacatenco)\nPlataforma: Raspberry Pi 4/5 | SO: Raspberry Pi OS / Linux | Fs = ${state.fs} Hz\n${PYDOC}\nimport time\nimport numpy as np\n\nFS = ${state.fs}\nBLOCK_SIZE = 512\n\n${pyBody}\n\nif __name__ == "__main__":\n    t = np.arange(BLOCK_SIZE) / FS\n    x_in = ${fmtD(state.gain)} * np.sin(2.0 * np.pi * ${state.f0} * t)\n    t0 = time.perf_counter()\n    y_out = process_block(x_in)\n    print(f"[${appName}] {BLOCK_SIZE} muestras en {(time.perf_counter()-t0)*1e3:.3f} ms | RMS_out={np.sqrt(np.mean(y_out**2)):.4f}")\n`;
+      }
+    } else if (lang === 'CSharp') {
+      fileName = `${appName}_rpi_linux.cs`;
+      let csBody = '';
+      if (state.module === 'companding') {
+        csBody = state.compLaw === 'mulaw'
+          ? `const double MU = ${fmtD(state.muVal)}; const int L = (1 << ${state.quantBits}) - 1;\n        for (int i = 0; i < input.Length; i++) {\n            double x = Math.Clamp(input[i], -1.0, 1.0);\n            double c = Math.Sign(x) * Math.Log(1.0 + MU * Math.Abs(x)) / Math.Log(1.0 + MU);\n            double q = Math.Round(((c + 1.0) * 0.5) * L) / L * 2.0 - 1.0;\n            output[i] = (float)(${state.compStage === 'codec' ? 'Math.Sign(q) * (Math.Pow(1.0 + MU, Math.Abs(q)) - 1.0) / MU' : 'q'});\n        }`
+          : `const double A = ${fmtD(state.aVal)}; double den = 1.0 + Math.Log(A); const int L = (1 << ${state.quantBits}) - 1;\n        for (int i = 0; i < input.Length; i++) {\n            double x = Math.Clamp(input[i], -1.0, 1.0), ax = Math.Abs(x);\n            double c = Math.Sign(x) * (ax < 1.0/A ? A*ax/den : (1.0 + Math.Log(A*ax))/den);\n            double q = Math.Round(((c + 1.0) * 0.5) * L) / L * 2.0 - 1.0, aq = Math.Abs(q);\n            output[i] = (float)(${state.compStage === 'codec' ? 'Math.Sign(q) * (aq < 1.0/den ? aq*den/A : Math.Exp(aq*den - 1.0)/A)' : 'q'});\n        }`;
+      } else if (state.module === 'speech') {
+        csBody = `for (int i = 0; i < input.Length; i++) {\n            float s1 = ${fmtF(c1.b0,6)} * input[i] - (${fmtF(c1.a1,6)}) * _y11 - (${fmtF(c1.a2,6)}) * _y12;\n            _y12 = _y11; _y11 = s1;\n            float s2 = ${fmtF(c2.b0,6)} * s1 - (${fmtF(c2.a1,6)}) * _y21 - (${fmtF(c2.a2,6)}) * _y22;\n            _y22 = _y21; _y21 = s2;\n            output[i] = Math.Clamp(s2 * 1.4f, -1f, 1f);\n        }`;
+      } else if (state.module === 'nonlinear') {
+        csBody = `const float GAMMA = ${fmtF(state.homoGamma)};\n        for (int i = 0; i < input.Length; i++) {\n            _env = 0.92f * _env + 0.08f * (MathF.Abs(input[i]) + 1e-4f);\n            float g = Math.Clamp(MathF.Exp((GAMMA - 1f) * MathF.Log(_env)), 0.25f, 3f);\n            output[i] = Math.Clamp(input[i] * g, -1f, 1f);\n        }`;
+      } else {
+        csBody = `const float ALPHA = ${fmtF(state.feedback)}, WET = ${fmtF(state.wetMix)};\n        for (int i = 0; i < input.Length; i++) {\n            float sum = 0f;\n            foreach (int d in _delays) sum += _buf[(_ptr + _buf.Length - d) % _buf.Length];\n            float avg = sum / _delays.Length;\n            float w = input[i] + ALPHA * avg; _buf[_ptr] = w; _ptr = (_ptr + 1) % _buf.Length;\n            float wet = ALPHA > 0.001f ? w : avg;\n            output[i] = Math.Clamp((1f - WET) * input[i] + WET * wet, -1f, 1f);\n        }`;
+      }
+      code = `// Aplicación: ${title}\n// Autores: ${author} (IPN — ESIME Zacatenco)\n// Plataforma: Raspberry Pi 4/5 (.NET 8 IoT / Linux) | Fs = ${state.fs} Hz\nusing System;\n\nnamespace AudioDSP.${appName} {\n    public class DspProcessor {\n        public const int SampleRate = ${state.fs};\n        private readonly int[] _delays = { ${delays.join(', ')} };\n        private readonly float[] _buf = new float[${delays[taps-1] + 2}];\n        private int _ptr = 0;\n        private float _y11, _y12, _y21, _y22, _env = 0.01f;\n\n        public void ProcessBlock(ReadOnlySpan<float> input, Span<float> output) {\n            ${csBody}\n        }\n    }\n}\n`;
+    } else {
+      fileName = `${appName}_${hw.toLowerCase()}_asm.s`;
+      const archHdr = hw === 'STM32'
+        ? `.syntax unified\n    .cpu cortex-m4\n    .fpu fpv4-sp-d16\n    .thumb`
+        : `; Arquitectura destino: TI TMS320C674x / SHARC (Sintaxis MAC/FPU de referencia)`;
+      const bodyAsm = state.module === 'speech'
+        ? `    ; Resonador Formante F1 (b0=${fmtD(c1.b0,5)}, -a1=${fmtD(-c1.a1,5)}, -a2=${fmtD(-c1.a2,5)})\n    VLDR.F32 s1, [r0, #0]\n    VLDR.F32 s2, [r0, #4]\n    VLDR.F32 s3, [r0, #8]\n    VLDR.F32 s4, [r0, #12]\n    VLDR.F32 s5, [r0, #16]\n    VMUL.F32 s6, s0, s1\n    VMLA.F32 s6, s2, s4\n    VMLA.F32 s6, s3, s5\n    VSTR.F32 s4, [r0, #16]\n    VSTR.F32 s6, [r0, #12]\n    VMOV.F32 s0, s6`
+        : state.module === 'surround'
+        ? `    ; Retardo Surround / Filtro Peine (Taps=${taps}, alpha=${fmtD(state.feedback)}, wet=${fmtD(state.wetMix)})\n    VLDR.F32 s1, [r0, #0]\n    VLDR.F32 s2, [r0, #4]\n    VLDR.F32 s3, [r0, #8]\n    VMOV.F32 s4, s0\n    VMLA.F32 s4, s1, s3\n    VSTR.F32 s4, [r0, #12]\n    VSUB.F32 s5, s4, s0\n    VMLA.F32 s0, s2, s5`
+        : `    ; Implementación rápida por LUT 256 entradas (Cap. 4 & Sec. 22.5/22.7)\n    VLDR.F32 s1, [r0, #0]\n    VLDR.F32 s2, [r0, #4]\n    VMLA.F32 s2, s0, s1\n    VCVT.S32.F32 s3, s2\n    VMOV r1, s3\n    AND r1, r1, #0xFF\n    LDR r2, [r0, #8]\n    LDR r3, [r2, r1, LSL #2]\n    VMOV s0, r3`;
+      code = `; ==========================================================================\n; Aplicación: ${title}\n; Autores: ${author} (IPN — ESIME Zacatenco)\n; Hardware: ${hw} | Entorno: Bare-Metal | Fs = ${state.fs} Hz\n; ==========================================================================\n    ${archHdr}\n\n    .section .text.${appName}_kernel\n    .global ${appName}_process_sample\n    .type ${appName}_process_sample, %function\n\n${appName}_process_sample:\n${bodyAsm}\n    BX lr\n`;
+    }
+
+    document.getElementById('codeFileNameLabel').textContent = fileName;
+    document.getElementById('codeOutput').textContent = code;
+    return { code, fileName, appName };
+  }
+
+  function syncHardwareSelectors() {
+    const hw = document.getElementById('hwPlatform').value;
+    const langSel = document.getElementById('codeLang');
+    const rtosSel = document.getElementById('rtosSelect');
+    const prevLang = langSel.value;
+    const prevRtos = rtosSel.value;
+
+    const availLangs = Object.keys(COMPAT[hw].langs);
+    langSel.innerHTML = availLangs.map(k => `<option value="${k}">${COMPAT[hw].langs[k].label}</option>`).join('');
+    langSel.value = availLangs.includes(prevLang) ? prevLang : availLangs[0];
+
+    const curLang = langSel.value;
+    const availRtos = COMPAT[hw].langs[curLang].rtos;
+    rtosSel.innerHTML = availRtos.map(r => `<option value="${r}">${RTOS_LABELS[r]}</option>`).join('');
+    rtosSel.value = availRtos.includes(prevRtos) ? prevRtos : availRtos[0];
+  }
+
+  function setupCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
+    const w = Math.max(300, Math.floor(r.width)), h = Math.max(175, Math.floor(r.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function drawGrid(ctx, w, h, pad, yL, xL) {
+    ctx.fillStyle = '#060b16'; ctx.fillRect(0, 0, w, h);
+    const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.font = '11px ui-monospace, monospace'; ctx.fillStyle = '#64748b';
+    yL.forEach((lbl, i) => {
+      const y = pad.t + (ph * i) / (yL.length - 1);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, pad.l - 6, y);
+    });
+    xL.forEach((lbl, i) => {
+      const x = pad.l + (pw * i) / (xL.length - 1);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(lbl, x, h - pad.b + 5);
+    });
+    return { pw, ph };
+  }
+
+  function drawSignal(canvas, sig, view, color) {
+    const { ctx, w, h } = setupCanvas(canvas), pad = { l: 50, r: 16, t: 14, b: 24 };
+    if (view === 'time') {
+      const ms = (sig.length / state.fs * 1000).toFixed(1);
+      const { pw, ph } = drawGrid(ctx, w, h, pad, ['+1.0', '+0.5', '0.0', '-0.5', '-1.0'], ['0 ms', (ms * 0.25).toFixed(1), (ms * 0.5).toFixed(1), (ms * 0.75).toFixed(1), ms + ' ms']);
+      ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.beginPath();
+      for (let i = 0; i < sig.length; i++) {
+        const px = pad.l + (i / (sig.length - 1)) * pw, py = pad.t + (1 - (sig[i] + 1) * 0.5) * ph;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    } else {
+      const db = computeSpectrumDb(sig), nyq = state.fs / 2;
+      const { pw, ph } = drawGrid(ctx, w, h, pad, ['0 dB', '-20', '-40', '-60', '-80 dB'], ['0 Hz', Math.round(nyq*0.25)+'', Math.round(nyq*0.5)+'', Math.round(nyq*0.75)+'', Math.round(nyq)+' Hz']);
+      ctx.strokeStyle = color; ctx.fillStyle = color + '26'; ctx.lineWidth = 1.7; ctx.beginPath();
+      for (let i = 0; i < db.length; i++) {
+        const px = pad.l + (i / (db.length - 1)) * pw, py = pad.t + ((0 - clamp(db[i], -80, 0)) / 80) * ph;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke(); ctx.lineTo(w - pad.r, h - pad.b); ctx.lineTo(pad.l, h - pad.b); ctx.closePath(); ctx.fill();
+    }
+  }
+
+  function drawSystem(canvas) {
+    const { ctx, w, h } = setupCanvas(canvas), pad = { l: 50, r: 16, t: 14, b: 24 };
+    if (state.module === 'companding') {
+      const { pw, ph } = drawGrid(ctx, w, h, pad, ['+1.0', '+0.5', '0.0', '-0.5', '-1.0'], ['-1.0', '-0.5', '0.0', '+0.5', '+1.0']);
+      ctx.strokeStyle = '#475569'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, pad.t); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const xv = -1 + 2 * i / 180, yv = state.compLaw === 'mulaw' ? muComp(xv, state.muVal) : aComp(xv, state.aVal);
+        const px = pad.l + (i / 180) * pw, py = pad.t + (1 - (yv + 1) * 0.5) * ph;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    } else if (state.module === 'speech') {
+      const c1 = biquadCoeffs(state.formant1, state.bandwidth, state.fs), c2 = biquadCoeffs(state.formant2, state.bandwidth * 1.2, state.fs);
+      const nyq = state.fs / 2, { pw, ph } = drawGrid(ctx, w, h, pad, ['+12 dB', '0 dB', '-12', '-24', '-36 dB'], ['0 Hz', Math.round(nyq*0.25)+'', Math.round(nyq*0.5)+'', Math.round(nyq*0.75)+'', Math.round(nyq)+' Hz']);
+      const ev = (c, wR) => c.b0 / Math.max(1e-6, Math.hypot(1 + c.a1 * Math.cos(wR) + c.a2 * Math.cos(2 * wR), -c.a1 * Math.sin(wR) - c.a2 * Math.sin(2 * wR)));
+      ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let i = 0; i <= 220; i++) {
+        const wR = 2 * Math.PI * ((i / 220) * nyq) / state.fs;
+        const db = clamp(20 * Math.log10(Math.max(ev(c1, wR) * ev(c2, wR), 1e-4)), -36, 12);
+        const px = pad.l + (i / 220) * pw, py = pad.t + ((12 - db) / 48) * ph;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      [{ f: state.formant1, l: 'F1' }, { f: state.formant2, l: 'F2' }].forEach(m => {
+        if (m.f < nyq) {
+          const px = pad.l + (m.f / nyq) * pw;
+          ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = '#f59e0b'; ctx.textAlign = 'left'; ctx.fillText(`${m.l}:${m.f}Hz`, px + 4, pad.t + 10);
+        }
+      });
+    } else if (state.module === 'nonlinear') {
+      const { pw, ph } = drawGrid(ctx, w, h, pad, ['1.0', '0.75', '0.50', '0.25', '0.0'], ['0.0', '0.25', '0.50', '0.75', '1.0']);
+      ctx.strokeStyle = '#475569'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, pad.t); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const xv = i / 180;
+        const yv = state.nlMode === 'spectral'
+          ? (xv < state.specThresh ? xv * 0.05 : xv)
+          : clamp(Math.pow(Math.max(xv, 1e-4), state.homoGamma), 0, 1);
+        const px = pad.l + xv * pw, py = pad.t + (1 - yv) * ph;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    } else {
+      const impLen = Math.min(2048, Math.max(512, Math.round(state.fs * 0.20)));
+      const d = new Float32Array(impLen); d[0] = 1;
+      const ir = runDSP(d, state.fs);
+      const ms = (impLen / state.fs * 1000).toFixed(0);
+      const { pw, ph } = drawGrid(ctx, w, h, pad, ['+1.0', '+0.5', '0.0', '-0.5', '-1.0'], ['0 ms', (ms*0.5).toFixed(0)+' ms', ms+' ms']);
+      ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < ir.length; i++) if (Math.abs(ir[i]) > 0.008) {
+        const px = pad.l + (i / (ir.length - 1)) * pw, py = pad.t + (1 - (ir[i] + 1) * 0.5) * ph;
+        ctx.beginPath(); ctx.moveTo(px, pad.t + ph / 2); ctx.lineTo(px, py); ctx.stroke();
+      }
+    }
+  }
+
+  function bindPair(rId, nId, min, max, cb) {
+    const r = document.getElementById(rId), n = document.getElementById(nId);
+    r.oninput = () => { const v = clamp(parseFloat(r.value), min, max); n.value = v; cb(v); };
+    n.onchange = () => { const v = clamp(parseFloat(n.value) || min, min, max); r.value = v; n.value = v; cb(v); };
+  }
+
+  function renderDynamicParams() {
+    const c = document.getElementById('dynamicParams'), f = document.getElementById('formulaDisplay');
+    if (state.module === 'companding') {
+      f.textContent = state.compLaw === 'mulaw'
+        ? `Ec. 22-1 (Ley μ): F(x) = sgn(x)·ln(1+μ|x|)/ln(1+μ) [μ=${state.muVal}, ${state.quantBits}b]`
+        : `Ec. 22-2 (Ley A): A=${state.aVal}, ${state.quantBits}b | Tasa=${((state.fs*state.quantBits)/1000).toFixed(1)} kbps`;
+      c.innerHTML = `<div class="grid-2"><div class="field"><label>Ley (G.711)</label><select id="compLaw"><option value="mulaw" ${state.compLaw==='mulaw'?'selected':''}>Ley μ (Ec. 22-1)</option><option value="alaw" ${state.compLaw==='alaw'?'selected':''}>Ley A (Ec. 22-2)</option></select></div><div class="field"><label>Etapa</label><select id="compStage"><option value="codec" ${state.compStage==='codec'?'selected':''}>Codec Completo</option><option value="compress" ${state.compStage==='compress'?'selected':''}>Solo Comprimida</option></select></div></div><div class="field"><label><span>Factor (${state.compLaw==='mulaw'?'μ':'A'})</span><span class="range-tag">[1 – ${state.compLaw==='mulaw'?255:100}]</span></label><div class="slider-row"><input type="range" id="cfR" min="1" max="${state.compLaw==='mulaw'?255:100}" step="${state.compLaw==='mulaw'?1:0.2}" value="${state.compLaw==='mulaw'?state.muVal:state.aVal}" /><input type="number" id="cfN" value="${state.compLaw==='mulaw'?state.muVal:state.aVal}" /></div></div><div class="field"><label><span>Cuantización (B)</span><span class="range-tag">[4 – 16 bits]</span></label><div class="slider-row"><input type="range" id="bR" min="4" max="16" step="1" value="${state.quantBits}" /><input type="number" id="bN" value="${state.quantBits}" /></div></div>`;
+      document.getElementById('compLaw').onchange = e => { state.compLaw = e.target.value; renderDynamicParams(); updateAll(); };
+      document.getElementById('compStage').onchange = e => { state.compStage = e.target.value; updateAll(); };
+      bindPair('cfR', 'cfN', 1, state.compLaw === 'mulaw' ? 255 : 100, v => { if (state.compLaw === 'mulaw') state.muVal = Math.round(v); else state.aVal = v; updateAll(); });
+      bindPair('bR', 'bN', 4, 16, v => { state.quantBits = Math.round(v); updateAll(); });
+    } else if (state.module === 'speech') {
+      f.textContent = `Fig. 22-8: Fuente(f₀=${state.f0}Hz) → H_F1(${state.formant1}Hz)·H_F2(${state.formant2}Hz), BW=${state.bandwidth}Hz`;
+      c.innerHTML = `<div class="field"><label>Preset Vocal (Formantes)</label><select id="vp">${Object.keys(VOWELS).map(k => `<option value="${k}" ${state.vowelPreset===k?'selected':''}>Vocal /${k}/ (F1=${VOWELS[k].f1}, F2=${VOWELS[k].f2} Hz)</option>`).join('')}</select></div><div class="field"><label><span>Formante 1 (F1)</span><span class="range-tag">[250 – 1000 Hz]</span></label><div class="slider-row"><input type="range" id="f1R" min="250" max="1000" step="10" value="${state.formant1}" /><input type="number" id="f1N" value="${state.formant1}" /></div></div><div class="field"><label><span>Formante 2 (F2)</span><span class="range-tag">[800 – 2800 Hz]</span></label><div class="slider-row"><input type="range" id="f2R" min="800" max="2800" step="10" value="${state.formant2}" /><input type="number" id="f2N" value="${state.formant2}" /></div></div><div class="field"><label><span>Ancho de Banda (BW)</span><span class="range-tag">[40 – 300 Hz]</span></label><div class="slider-row"><input type="range" id="bwR" min="40" max="300" step="5" value="${state.bandwidth}" /><input type="number" id="bwN" value="${state.bandwidth}" /></div></div><div class="field"><label><span>Mezcla Fricativa</span><span class="range-tag">[0.00 – 1.00]</span></label><div class="slider-row"><input type="range" id="frR" min="0" max="1" step="0.02" value="${state.fricativeMix}" /><input type="number" id="frN" value="${state.fricativeMix}" /></div></div>`;
+      document.getElementById('vp').onchange = e => { state.vowelPreset = e.target.value; Object.assign(state, { formant1: VOWELS[state.vowelPreset].f1, formant2: VOWELS[state.vowelPreset].f2, bandwidth: VOWELS[state.vowelPreset].bw }); renderDynamicParams(); updateAll(); };
+      bindPair('f1R', 'f1N', 250, 1000, v => { state.formant1 = v; updateAll(); });
+      bindPair('f2R', 'f2N', 800, 2800, v => { state.formant2 = v; updateAll(); });
+      bindPair('bwR', 'bwN', 40, 300, v => { state.bandwidth = v; updateAll(); });
+      bindPair('frR', 'frN', 0, 1, v => { state.fricativeMix = v; updateAll(); });
+    } else if (state.module === 'nonlinear') {
+      f.textContent = state.nlMode === 'spectral'
+        ? `Sec. 22.7: FFT → si |X[k]| < θ (${state.specThresh}) atenuar → IFFT`
+        : `Sec. 22.7 Homomórfico: g[n] = exp((γ - 1)·ln(e[n])) [γ=${state.homoGamma}]`;
+      c.innerHTML = `<div class="field"><label>Técnica Sec. 22.7</label><select id="nlM"><option value="spectral" ${state.nlMode==='spectral'?'selected':''}>Reducción de Ruido por Umbral Espectral (FFT)</option><option value="homomorphic" ${state.nlMode==='homomorphic'?'selected':''}>Procesamiento Homomórfico (Compresión Log)</option></select></div>${state.nlMode === 'spectral'
+        ? `<div class="field"><label><span>Umbral Espectral (θ)</span><span class="range-tag">[0.01 – 0.50]</span></label><div class="slider-row"><input type="range" id="stR" min="0.01" max="0.50" step="0.01" value="${state.specThresh}" /><input type="number" id="stN" value="${state.specThresh}" /></div></div><div class="field"><label><span>Nivel de Ruido en Entrada</span><span class="range-tag">[0.00 – 0.60]</span></label><div class="slider-row"><input type="range" id="nsR" min="0" max="0.60" step="0.02" value="${state.noiseLevel}" /><input type="number" id="nsN" value="${state.noiseLevel}" /></div></div>`
+        : `<div class="field"><label><span>Exponente Homomórfico (γ)</span><span class="range-tag">[0.20 – 1.50]</span></label><div class="slider-row"><input type="range" id="hmR" min="0.20" max="1.50" step="0.05" value="${state.homoGamma}" /><input type="number" id="hmN" value="${state.homoGamma}" /></div></div>`}`;
+      document.getElementById('nlM').onchange = e => { state.nlMode = e.target.value; renderDynamicParams(); updateAll(); };
+      if (state.nlMode === 'spectral') {
+        bindPair('stR', 'stN', 0.01, 0.50, v => { state.specThresh = v; updateAll(); });
+        bindPair('nsR', 'nsN', 0, 0.60, v => { state.noiseLevel = v; updateAll(); });
+      } else {
+        bindPair('hmR', 'hmN', 0.20, 1.50, v => { state.homoGamma = v; updateAll(); });
+      }
+    } else {
+      f.textContent = state.feedback <= 0.001
+        ? `Sec. 22.4 Surround Delay puro: τ=${state.delayMs} ms, ${state.reverbTaps} taps`
+        : `Ext. Cap. 1 Reverb Multitap: τ=${state.delayMs} ms, α=${state.feedback}, ${state.reverbTaps} taps`;
+      c.innerHTML = `<div class="field"><label><span>Retardo Base (τ)</span><span class="range-tag">[5 – 250 ms]</span></label><div class="slider-row"><input type="range" id="dR" min="5" max="250" step="1" value="${state.delayMs}" /><input type="number" id="dN" value="${state.delayMs}" /></div></div><div class="field"><label><span>Realimentación α (0=Surround / >0=Reverb)</span><span class="range-tag">[0.00 – 0.85]</span></label><div class="slider-row"><input type="range" id="fbR" min="0" max="0.85" step="0.01" value="${state.feedback}" /><input type="number" id="fbN" value="${state.feedback}" /></div></div><div class="field"><label><span>Mezcla Wet / Dry</span><span class="range-tag">[0.00 – 1.00]</span></label><div class="slider-row"><input type="range" id="wR" min="0" max="1" step="0.02" value="${state.wetMix}" /><input type="number" id="wN" value="${state.wetMix}" /></div></div><div class="field"><label><span>Taps de Retardo (Paridad 1:1 Código)</span><span class="range-tag">[1 – 4 taps]</span></label><div class="slider-row"><input type="range" id="tpR" min="1" max="4" step="1" value="${state.reverbTaps}" /><input type="number" id="tpN" value="${state.reverbTaps}" /></div></div>`;
+      bindPair('dR', 'dN', 5, 250, v => { state.delayMs = v; updateAll(); });
+      bindPair('fbR', 'fbN', 0, 0.85, v => { state.feedback = v; updateAll(); });
+      bindPair('wR', 'wN', 0, 1, v => { state.wetMix = v; updateAll(); });
+      bindPair('tpR', 'tpN', 1, 4, v => { state.reverbTaps = Math.round(v); updateAll(); });
+    }
+  }
+
+  function calcRamBytes() {
+    const ioBuf = 256 * 4 * 2;
+    if (state.module === 'surround') {
+      const baseD = Math.max(1, Math.round(state.fs * state.delayMs / 1000));
+      const maxD = Math.round(baseD * TAP_RATIOS[clamp(state.reverbTaps, 1, 4) - 1]) + 2;
+      return ioBuf + maxD * 4;
+    }
+    if (state.module === 'nonlinear' && state.nlMode === 'spectral') return ioBuf + 256 * 4 * 2;
+    if (state.module === 'speech') return ioBuf + 64;
+    return ioBuf;
+  }
+
+  function simulateFrame(ph = 0) {
+    const x = generateInputSignal(N_SAMPLES, state.fs, ph), y = runDSP(x, state.fs);
+    drawSignal(document.getElementById('canvasInput'), x, state.plot1View, '#38bdf8');
+    drawSystem(document.getElementById('canvasSystem'));
+    drawSignal(document.getElementById('canvasOutput'), y, state.plot3View, '#22c55e');
+
+    const bits = state.module === 'companding' ? state.quantBits : 16;
+    document.getElementById('mDataRate').textContent = ((state.fs * bits) / 1000).toFixed(1) + ' kbps';
+    document.getElementById('mNyquist').textContent = (state.fs / 2) + ' Hz';
+    document.getElementById('mRms').textContent = computeRMS(x).toFixed(2) + ' / ' + computeRMS(y).toFixed(2);
+    document.getElementById('mRam').textContent = (calcRamBytes() / 1024).toFixed(2) + ' KB';
+
+    let mTxt = '';
+    if (state.module === 'companding') mTxt = `SNR ${computeSNR(x, y).toFixed(1)} dB`;
+    else if (state.module === 'speech') mTxt = `F1/F2 ${state.formant1}/${state.formant2}`;
+    else if (state.module === 'nonlinear') mTxt = state.nlMode === 'spectral' ? `θ=${state.specThresh}` : `γ=${state.homoGamma}`;
+    else mTxt = `${state.reverbTaps} taps · ${state.delayMs}ms`;
+    document.getElementById('mPrimaryMetric').textContent = mTxt;
+  }
+
+  function updatePlotLabels() {
+    const p2t = document.getElementById('plot2Title'), p2s = document.getElementById('plot2Sub');
+    if (state.module === 'companding') {
+      p2t.textContent = `2. Curva de Compansión ${state.compLaw==='mulaw'?'Ley μ (Ec. 22-1)':'Ley A (Ec. 22-2)'}`;
+      p2s.textContent = 'Eje X: Entrada x ∈ [-1, +1] | Eje Y: Salida F(x) ∈ [-1, +1] (punteada: lineal)';
+    } else if (state.module === 'speech') {
+      p2t.textContent = '2. Respuesta en Frecuencia del Tracto Vocal |H(f)| (Fig. 22-8)';
+      p2s.textContent = `Formantes F1=${state.formant1} Hz, F2=${state.formant2} Hz, BW=${state.bandwidth} Hz`;
+    } else if (state.module === 'nonlinear') {
+      p2t.textContent = state.nlMode === 'spectral' ? '2. Función de Umbral Espectral |Y[k]| vs |X[k]| (Sec. 22.7)' : '2. Transferencia Homomórfica |y| = |x|^γ (Sec. 22.7)';
+      p2s.textContent = state.nlMode === 'spectral' ? 'Atenúa bins FFT por debajo del umbral θ preservando la fase' : 'Compresión logarítmica suave del rango dinámico';
+    } else {
+      p2t.textContent = '2. Respuesta al Impulso h[n] (Surround / Reverberación Multitap)';
+      p2s.textContent = `${state.reverbTaps} taps sincronizados con el código generado (τ=${state.delayMs} ms, α=${state.feedback})`;
+    }
+  }
+
+  function updateAll() {
+    document.getElementById('headerTitle').textContent = document.getElementById('appTitle').value;
+    document.getElementById('headerAppName').textContent = document.getElementById('appName').value;
+    document.getElementById('headerAuthor').textContent = document.getElementById('authorName').value;
+    const hw = document.getElementById('hwPlatform').value, lang = document.getElementById('codeLang').value, rtos = document.getElementById('rtosSelect').value;
+    document.getElementById('hwSummary').innerHTML = `<strong>${hw} · ${COMPAT[hw].langs[lang].label} · ${RTOS_LABELS[rtos]}</strong><br/>${COMPAT[hw].desc}`;
+    updatePlotLabels();
+    simulateFrame(state.rtPhase);
+    generateEmbeddedCode();
+  }
+
+  function toast(msg) {
+    const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._id); t._id = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+  function downloadFile(content, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+    a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+    toast('Descargado: ' + filename);
+  }
+
+  ['appTitle', 'appName', 'authorName'].forEach(id => document.getElementById(id).oninput = updateAll);
+  document.getElementById('hwPlatform').onchange = () => { syncHardwareSelectors(); updateAll(); };
+  document.getElementById('codeLang').onchange = () => { syncHardwareSelectors(); updateAll(); };
+  document.getElementById('rtosSelect').onchange = updateAll;
+  document.getElementById('inputSignalType').onchange = e => { state.inputType = e.target.value; updateAll(); };
+
+  document.getElementById('dspModule').onchange = e => {
+    state.module = e.target.value;
+    const d = MODULE_DEFAULTS[state.module];
+    document.getElementById('appTitle').value = d.title;
+    document.getElementById('appName').value = d.name;
+    state.fs = d.fs; state.inputType = d.sig;
+    document.getElementById('fsRange').value = d.fs; document.getElementById('fsNum').value = d.fs;
+    document.getElementById('inputSignalType').value = d.sig;
+    renderDynamicParams(); updateAll();
+  };
+
+  bindPair('fsRange', 'fsNum', 8000, 48000, v => { state.fs = Math.round(v); renderDynamicParams(); updateAll(); });
+  bindPair('f0Range', 'f0Num', 80, 2000, v => { state.f0 = v; updateAll(); });
+  bindPair('gainRange', 'gainNum', 0.1, 2.0, v => { state.gain = v; updateAll(); });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
+    document.querySelectorAll(`.tab-btn[data-plot="${btn.dataset.plot}"]`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (btn.dataset.plot === '1') state.plot1View = btn.dataset.view; else state.plot3View = btn.dataset.view;
+    simulateFrame(state.rtPhase);
+  });
+
+  document.getElementById('btnRunBatch').onclick = () => { state.rtRunning = false; state.rtPhase = 0; simulateFrame(0); toast('Simulación por lotes ejecutada'); };
+  document.getElementById('btnToggleRT').onclick = () => {
+    state.rtRunning = !state.rtRunning;
+    const btn = document.getElementById('btnToggleRT');
+    btn.textContent = state.rtRunning ? '⏸ Detener RT' : '▶ Tiempo Real';
+    btn.classList.toggle('btn-danger', state.rtRunning);
+    btn.classList.toggle('btn-success', !state.rtRunning);
+    document.getElementById('badgeMode').textContent = state.rtRunning ? 'MODO: TIEMPO REAL' : 'MODO: POR LOTES';
+    const loop = () => { if (!state.rtRunning) return; state.rtPhase += 0.004; simulateFrame(state.rtPhase); requestAnimationFrame(loop); };
+    if (state.rtRunning) loop();
+  };
+
+  function play(isOut) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!state.audioCtx) state.audioCtx = new AC();
+    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+    const len = Math.floor(state.fs * 1.4), x = generateInputSignal(len, state.fs, 0);
+    const buf = state.audioCtx.createBuffer(1, len, state.fs);
+    buf.getChannelData(0).set(isOut ? runDSP(x, state.fs) : x);
+    const src = state.audioCtx.createBufferSource(); src.buffer = buf; src.connect(state.audioCtx.destination); src.start();
+    toast(isOut ? 'Reproduciendo salida y[n]' : 'Reproduciendo entrada x[n]');
+  }
+  document.getElementById('btnPlayIn').onclick = () => play(false);
+  document.getElementById('btnPlayOut').onclick = () => play(true);
+  document.getElementById('btnRegenCode').onclick = () => { generateEmbeddedCode(); toast('Código regenerado'); };
+  document.getElementById('btnCopyCode').onclick = () => navigator.clipboard.writeText(generateEmbeddedCode().code).then(() => toast('Código copiado'));
+  document.getElementById('btnDownloadCode').onclick = () => { const { code, fileName } = generateEmbeddedCode(); downloadFile(code, fileName); };
+  document.getElementById('btnDownloadOverlay').onclick = () => downloadFile(getOverlayTxt(), 'esp32_devkitc_esp32_procpu.overlay');
+  document.getElementById('btnDownloadCMake').onclick = () => downloadFile(getCMakeTxt(generateEmbeddedCode().appName), 'CMakeLists.txt');
+  document.getElementById('btnDownloadPrj').onclick = () => downloadFile(getPrjConfTxt(), 'prj.conf');
+
+  window.addEventListener('resize', () => simulateFrame(state.rtPhase));
+  syncHardwareSelectors();
+  renderDynamicParams();
+  updateAll();
+})();
+</script>
+</body>
+</html>
